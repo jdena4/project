@@ -87,3 +87,17 @@ I tested it on one recent and one historical game from each league. Recent games
 
 **Fix:**
 Right after downloading, my code copies "close" over to "close_dollars" when it's missing. That way the rest of my pipeline only has to look for one label. After the fix, historical games showed real prices (for example, New Orleans was $0.53 before their game and fell to $0.01 as they lost).
+
+## Reading the game ID (code/transform.py, piece 1)
+
+**What I was trying to do:**
+Each contract's ID (like KXNHLGAME-26DEC13TBSTL-TB) has the league, date, both teams, and the team the contract pays out on. I need to pull those apart so I can tell which team is home and keep only one contract per game.
+
+**How it works:**
+The parse_game_ticker function splits the ID at the dashes, turns "26DEC13" into a real date, and uses the team at the end of the ID to work out where one team code ends and the other begins. If the two teams start with that team, it's the away team. If they end with it, it's the home team.
+
+**Why not just cut it in half?**
+Team codes can be 2 or 3 letters (TB vs. STL), so cutting in the middle would break. Using the last part of the ID avoids that.
+
+**Tested on:**
+First, 6 hand-picked IDs (2-letter and 3-letter teams, FLA vs. LA which share letters, and a bad ID that correctly returned None). Then I tested it on EVERY contract I downloaded: NFL 412, NBA 740, NHL 1,060. All 2,212 were read correctly, 0 failed.
