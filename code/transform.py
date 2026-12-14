@@ -61,7 +61,7 @@ def make_games_table(league, markets):
     games["home_won"] = (games["result"] == "yes").astype(int)
 
     # Turn the close time from text into a real date and time.
-    games["close_time"] = pd.to_datetime(games["close_time"])
+    games["close_time"] = pd.to_datetime(games["close_time"], format="ISO8601")
 
     return games.reset_index(drop=True)
 
