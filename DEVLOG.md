@@ -176,3 +176,25 @@ Answer my main question: when Kalshi says a team has an X% chance, does it win a
 2. Biggest misses were close games. In the 30-60% buckets (636 games), the home team won about 4-5 points less often than its price said. This matches what I saw in the pipeline summary: Kalshi seems to slightly overrate home teams in close games. With only part of one season, this is a hint, not proof.
 3. The 0-10% and 90-100% buckets only have 1 and 7 games, so they're too small to judge.
 4. Brier scores: NBA 0.209, NFL 0.209, NHL 0.228, all better than a coin flip (0.25). Hockey is hardest to predict, which makes sense because it's low-scoring and one lucky goal can decide a game.
+
+## Designing the dashboard to be easier to understand
+
+**Problem:**
+My first dashboard had one technical chart (a calibration dot chart) and a table. Looking at it, I felt it was confusing and didn't show much. Someone who has never seen a calibration chart wouldn't know what they were looking at.
+
+**What I changed:**
+I asked Claude to rebuild app.py so the page reads top to bottom like a short story:
+1. The short answer: one sentence with the main finding, plus three simple numbers (games analyzed, how often Kalshi's favorite won, and how much better than a coin flip it was).
+2. Kalshi said vs. what actually happened: orange and blue bars side by side for each price range, which is easier to read than the dot chart.
+3. The home-team bias, league by league: close games only (home team priced 30-60%), one pair of bars per league.
+4. What if you bet on it? Profit or loss from always betting the home team or always betting the away team in close games, at Kalshi's real asking price.
+5. Biggest upsets: the top 10 games where Kalshi's favorite lost.
+6. Advanced section (folded away): the original dot chart and Brier scores by league.
+
+**New findings shown on the page:**
+- Kalshi's favorite won 64% of games (NBA 66%, NFL 66%, NHL 62%).
+- In close games, home teams won less often than Kalshi's price said in all three leagues: NBA 46.7% predicted vs. 41.4% actual, NFL 44.7% vs. 40.9%, NHL 49.1% vs. 44.6%.
+- Betting the away team in every close game would have returned +7.8%; betting the home team, -10.6%.
+
+**Caveats (for my gap analysis):**
+I picked the "close games" range after seeing the results, Kalshi's fees aren't included, and this is only part of one season. So the betting result shows the bias is big enough to matter, not that it would keep working.
