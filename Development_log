@@ -1,0 +1,18 @@
+# Dev Log
+
+## December 14 — Exploring the Kalshi data
+
+**What I was trying to do:**
+Before building anything, I wanted to see what data Kalshi gives me, so I wrote a test script (explore/data_exploration.py) that asks Kalshi's website for data and prints what comes back.
+
+**What I found:**
+1. Kalshi has a separate group of "who will win this game" markets for each league: NFL, NBA, and NHL. All three exist.
+2. Every game has two contracts, one for each team. For example, Tampa Bay vs. St. Louis has a "Tampa Bay wins" contract and a "St. Louis wins" contract. If I keep both, I count every game twice, so my pipeline will keep only one contract per game.
+3. Kalshi gives the price for every hour leading up to the end of the game. In the last hour, Tampa Bay's price jumped from 38 cents to 97 cents because the game was being played and Tampa Bay was winning. So I need the price from BEFORE the game starts, not the price at the end.
+4. Games that ended before October 15 are stored in a separate "historical" section of Kalshi's data, so my pipeline has to check both places to get the whole season.
+
+**What didn't work (dead end):**
+I hoped one of Kalshi's fields, called "occurrence_datetime", was the time the game started. It wasn't. It said 11:00 PM Eastern, but the market had already closed at 10:49 PM when the game ended. So that field is when Kalshi expected the game to END, not start.
+
+**What I decided:**
+Kalshi doesn't tell me when a game starts, so I'll estimate it. A hockey game lasts about 2.5 hours, so I'll use the price from 3.5 hours before the market closed. That is safely before the game started.
