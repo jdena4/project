@@ -99,13 +99,54 @@ def get_settled_games(league, since=None):
             games[m["ticker"]] = m
     return list(games.values())
 
+def get_price_history(league, market):
+    """Return the hour-by-hour prices ("candles") for one contract.
+
+    Covers the 24 hours before the market closed (the game ended), which
+    includes the price from before the game started.
+    Older games keep their prices in the historical section, so we ask
+    whichever section the game came from.
+    """
+    ticker = market["ticker"]
+    end_ts = int(pd.Timestamp(market["close_time"]).timestamp())
+    start_ts = end_ts - 24 * 60 * 60  # 24 hours earlier, in seconds
+
+    if market["source"] == "historical":
+        url = f"{BASE_URL}/historical/markets/{ticker}/candlesticks"
+    else:
+        url = f"{BASE_URL}/series/{SERIES[league]}/markets/{ticker}/candlesticks"
+
+    cache_path = os.path.join(CACHE_DIR, "prices", f"{ticker}.json")
+    data = get_json(url,
+                    params={"start_ts": start_ts, "end_ts": end_ts,
+                            "period_interval": 60},  # 60 = one candle per hour
+                    cache_path=cache_path)
+    candles = data.get("candlesticks", [])
+
+    # The historical section labels prices "close" instead of "close_dollars".
+    # Copy them over to the same label so the rest of the pipeline only
+    # ever has to look for "close_dollars".
+    for candle in candles:
+        for part in ["price", "yes_bid", "yes_ask"]:
+            values = candle.get(part) or {}
+            if "close_dollars" not in values and "close" in values:
+                values["close_dollars"] = values["close"]
+    return candles
 
 if __name__ == "__main__":
-    # Quick test: run this file by itself to see how many games we get per league.
+    # Quick test: for each league, get the price history for one recent
+    # and one historical game.
     for league in ["nfl", "nba", "nhl"]:
         games = get_settled_games(league)
-        recent = sum(1 for g in games if g["source"] == "recent")
-        print(f"\n{league.upper()} contracts since season start: {len(games)} "
-              f"({recent} recent, {len(games) - recent} historical)")
-        print("  Earliest:", min(g["close_time"] for g in games))
-        print("  Latest:  ", max(g["close_time"] for g in games))
+        for source in ["recent", "historical"]:
+            game = next((g for g in games if g["source"] == source), None)
+            if game is None:
+                print(f"\n{league.upper()} {source.upper()}: no games in this section, skipping")
+                continue
+            candles = get_price_history(league, game)
+            print(f"\n{league.upper()} {source.upper()}: {game['ticker']} (result: {game['result']})")
+            print(f"  {len(candles)} hourly prices. The last 5 hours:")
+            for c in candles[-5:]:
+                hour = (pd.Timestamp(c["end_period_ts"], unit="s", tz="UTC")
+                        .tz_convert("America/New_York").strftime("%b %d %I:%M %p ET"))
+                print(f"    {hour}   price: {c['price'].get('close_dollars')}")

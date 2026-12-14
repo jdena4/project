@@ -73,3 +73,17 @@ I added a SEASON_START dictionary with each league's first regular-season day, a
 - NBA: 740 contracts = 370 games (dropped 67 preseason games)
 - NHL: 1,060 contracts = 530 games (gained 5 opening-night games)
 - Total: 1,106 games
+
+## Downloading each game's hourly prices (code/kalshi.py, part 2)
+
+**What I was trying to do:**
+For every game, download Kalshi's hour-by-hour prices for the 24 hours before the market closed. Later I'll pick the price from before the game started.
+
+**How it works:**
+I added a get_price_history function. It figures out the time window (the 24 hours before the market closed) and asks the right section of Kalshi (recent or historical) depending on where the game came from. Every answer is saved in the cache.
+
+**Problem I found (AI was wrong):**
+I tested it on one recent and one historical game from each league. Recent games showed prices, but historical games showed "None" for every hour. I opened one saved historical file and found the historical section uses a different label for the price: "close" instead of "close_dollars". The starter code Claude gave me assumed both sections used the same label.
+
+**Fix:**
+Right after downloading, my code copies "close" over to "close_dollars" when it's missing. That way the rest of my pipeline only has to look for one label. After the fix, historical games showed real prices (for example, New Orleans was $0.53 before their game and fell to $0.01 as they lost).
