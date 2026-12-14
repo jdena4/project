@@ -65,15 +65,51 @@ def make_games_table(league, markets):
 
     return games.reset_index(drop=True)
 
+# How many hours before the market closed (game ended) to read the price.
+# Game length plus about an hour of cushion (see dev log).
+HOURS_BEFORE_CLOSE = {"nfl": 4.5, "nba": 3.5, "nhl": 3.5}
+
+
+def to_number(value):
+    """Turn a Kalshi price like "0.4600" into the number 0.46 (None if missing)."""
+    if value is None or value == "":
+        return None
+    return float(value)
+
+
+def pregame_price(candles, close_time, league):
+    """Return (price, spread) from the last hourly price before the game started.
+
+    price  = halfway between the best buy offer (bid) and best sell offer (ask)
+    spread = ask - bid (what it costs to trade)
+    Returns (None, None) if no usable price is found.
+    """
+    cutoff = close_time - pd.Timedelta(hours=HOURS_BEFORE_CLOSE[league])
+    cutoff_ts = cutoff.timestamp()  # the time in seconds, to compare with the candles
+
+    # Only candles that ended before the cutoff, newest first
+    before = [c for c in candles if c["end_period_ts"] <= cutoff_ts]
+    before = sorted(before, key=lambda c: c["end_period_ts"], reverse=True)
+
+    for candle in before:
+        bid = to_number((candle.get("yes_bid") or {}).get("close_dollars"))
+        ask = to_number((candle.get("yes_ask") or {}).get("close_dollars"))
+        # Skip hours with a missing or nonsense quote
+        if bid is not None and ask is not None and 0 < bid <= ask < 1:
+            return round((bid + ask) / 2, 4), round(ask - bid, 4)
+    return None, None
 
 if __name__ == "__main__":
-    # Test: build the games table for each league and check it makes sense.
-    from kalshi import get_settled_games
+    # Test: pre-game price for 3 games in each league.
+    from kalshi import get_settled_games, get_price_history
 
     for league in ["nfl", "nba", "nhl"]:
-        markets = get_settled_games(league)
-        games = make_games_table(league, markets)
-        print(f"\n{league.upper()}: {len(markets)} contracts -> {len(games)} games")
-        print(f"   each game appears once: {games['ticker'].is_unique}")
-        print(f"   home teams won {games['home_won'].mean():.1%} of games")
-        print(games[["game_date", "away", "home", "home_won"]].head(3).to_string(index=False))
+        games = make_games_table(league, get_settled_games(league))
+        print(f"\n{league.upper()}")
+        for game in games.head(3).to_dict("records"):
+            candles = get_price_history(league, game)
+            price, spread = pregame_price(candles, game["close_time"], league)
+            cutoff = (game["close_time"] - pd.Timedelta(hours=HOURS_BEFORE_CLOSE[league])
+                      ).tz_convert("America/New_York").strftime("%b %d %I:%M %p ET")
+            print(f"   {game['away']} at {game['home']}: price before {cutoff} = {price}, "
+                  f"spread = {spread}, home won = {game['home_won']}")

@@ -118,3 +118,23 @@ The first version Claude gave me turned the close time into a date with pd.to_da
 - NBA: 740 contracts -> 370 games, home teams won 50.8%
 - NHL: 1,060 contracts -> 530 games, home teams won 51.7%
 Every game appears once in all three leagues. Home teams winning a little over half the time makes sense, so the home/away logic is working.
+
+## Finding the price before each game (code/transform.py, piece 3)
+
+**What I was trying to do:**
+For each game, find what the market thought BEFORE the game started. This is the core number for my project.
+
+**How it works:**
+The pregame_price function:
+1. Works out a cutoff time: the market close time minus 3.5 hours (NBA, NHL) or 4.5 hours (NFL).
+2. Looks at the hourly prices from before that cutoff and takes the latest one.
+3. Uses the midpoint between the bid (best offer to buy) and the ask (best offer to sell) as the price. I used the midpoint instead of the last trade price because if nobody traded that hour, the last trade could be old. The bid and ask are always current.
+4. Also saves the spread (ask minus bid), which is what it costs to trade on Kalshi. I'll compare it to what sportsbooks charge later.
+
+**Checked on 3 games per league:**
+- All cutoff times were before the games started (for example, Chicago at Green Bay used the price from before 11:37 AM, ahead of the 1:00 PM kickoff).
+- Prices looked like real odds ($0.22 to $0.695), not end-of-game prices like $0.01 or $0.99.
+- Spreads were only 1 to 2 cents.
+
+**Small fix:**
+The spread first printed as 0.010000000000000009 instead of 0.01. Computers store decimals in binary, so some subtraction comes out slightly off. I rounded the price and spread to 4 decimal places, which matches how Kalshi lists prices.
