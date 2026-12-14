@@ -63,3 +63,12 @@ if markets:
 # 4. Where does "live" data end and "historical" begin?
 print("\n=== 4. Historical cutoff ===")
 pprint(requests.get(f"{BASE}/historical/cutoff", timeout=30).json())
+# 6. Do NBA and NFL games look the same as NHL games?
+print("\n=== 6. Other leagues ===")
+for series in ["KXNBAGAME", "KXNFLGAME"]:
+    r = requests.get(f"{BASE}/markets",
+                     params={"series_ticker": series, "status": "settled", "limit": 4},
+                     timeout=30)
+    print(f"\n{series} (status code {r.status_code})")
+    for m in r.json().get("markets", []):
+        print(m.get("ticker"), "| result:", m.get("result"), "| close:", m.get("close_time"))
