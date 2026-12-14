@@ -138,3 +138,26 @@ The pregame_price function:
 
 **Small fix:**
 The spread first printed as 0.010000000000000009 instead of 0.01. Computers store decimals in binary, so some subtraction comes out slightly off. I rounded the price and spread to 4 decimal places, which matches how Kalshi lists prices.
+
+## Running the full pipeline (code/pipeline.py)
+
+**What I was trying to do:**
+Run every step on every game and save one finished table for the dashboard.
+
+**How it works:**
+For each league, pipeline.py gets the list of finished games, downloads each game's hourly prices, finds the pre-game price and spread, and stacks all three leagues into one table with pd.concat. It saves the table as cache/processed/games.parquet (a fast table file format). A try/except around each game means one bad game would be skipped instead of crashing the whole run.
+
+**What happened:**
+- The first run took about 10 minutes because it downloaded prices for about 1,100 games.
+- Kalshi sent about 30 "429 Too Many Requests" errors (I was asking too fast). My retry code in http_cache.py waited and tried again, and every one worked on the second try. No games were skipped.
+- Result: 1,106 games saved, 0 missing a pre-game price.
+
+**First finding:**
+| League | Avg. home pre-game price | Home team actually won |
+| NBA | 53.7% | 50.8% |
+| NFL | 54.7% | 52.4% |
+| NHL | 53.3% | 51.7% |
+In all three leagues Kalshi priced home teams about 2-3 points higher than how often they actually won. That might mean the market overrates home teams a little. I'll check it properly with a calibration chart.
+
+**Idea for later:**
+Add a short pause between downloads so Kalshi doesn't send 429 errors in the first place.
