@@ -25,3 +25,51 @@ Each one adds about an extra hour of cushion in case a game runs long.
 I added a section to my test script that pulls finished NBA and NFL games. They work the same way as NHL games: each game has two contracts (one per team) with opposite results, and the game ID has the same format (league, date, the two teams, then the team the contract is for).
 One difference to remember: team codes can be 2 letters (like GB and KC) or 3 letters (like BUF and SAS), so my code can't assume every team code is 3 letters long.
 I also checked my time estimates on real games. Kansas City at Cincinnati ended at 4:11 PM, so 4.5 hours earlier is 11:41 AM, before the 1:00 PM kickoff. The estimates work.
+
+## Building the cache (code/http_cache.py)
+
+**What I was trying to do:**
+My pipeline will ask Kalshi for data hundreds of times (once for each game). I wanted one function that every download goes through, so I wrote get_json in code/http_cache.py.
+
+**What it does:**
+1. Saves every answer from the API to a file in the cache folder. The next time I run the pipeline, it reads the saved file instead of asking Kalshi again. The first run is slow, but every run after that takes seconds, which matters for my 3-minute demo video.
+2. Handles errors. If Kalshi is slow or says "too many requests," it waits and tries again (up to 3 times) instead of crashing.
+
+**Why:**
+Without saving the answers, every test run would download everything again. That's slow, and Kalshi could block me for sending too many requests.
+
+## Downloading the list of finished games (code/kalshi.py, part 1)
+
+**What I was trying to do:**
+Download every finished NHL game since October 1 from Kalshi.
+
+**How it works:**
+- Kalshi sends at most 1,000 contracts per answer (a "page"). If there are more, it sends a bookmark (a "cursor") that I send back to get the next page. My code keeps asking until there's no cursor.
+- It checks both places Kalshi keeps games (recent and historical), combines them, and keeps only contracts that have a result and ended after October 1.
+
+**What I found:**
+- 1,050 NHL contracts = 525 games (two contracts per game). 956 came from the recent section and 94 from the historical section, so checking both places matters.
+- The historical section had 4 pages (3,404 contracts). I checked: every one was an NHL game, from April 2025 to October 14, 2026. So the "NHL only" request worked. It's just that the archive includes all of last season.
+- The earliest game ended September 30 at 10:44 PM Eastern. Kalshi's times are in UTC (5 hours ahead of Eastern), which is why it shows as October 1. These late-September games are probably preseason.
+
+**Ideas for later:**
+- Last season's games are available too. Using them would roughly triple my data.
+- Decide whether to drop preseason games.
+## Using each league's real season start date
+
+**Problem:**
+My code used October 1 as the start date for every league. Checking the actual 2026-27 schedules showed that was wrong for all three:
+- NFL started September 9, so I was missing the first 4 weeks of games.
+- NBA preseason started October 3, but the regular season started October 20, so I was including about 2.5 weeks of preseason games.
+- NHL started September 29, so I was missing opening night.
+
+**Correction:** earlier in this log I guessed the late-September NHL games were preseason. That was wrong. They were real regular-season games.
+
+**Fix:**
+I added a SEASON_START dictionary with each league's first regular-season day, and the code now uses it automatically.
+
+**Result:**
+- NFL: 412 contracts = 206 games (gained 48 September games)
+- NBA: 740 contracts = 370 games (dropped 67 preseason games)
+- NHL: 1,060 contracts = 530 games (gained 5 opening-night games)
+- Total: 1,106 games
