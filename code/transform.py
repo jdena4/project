@@ -99,17 +99,39 @@ def pregame_price(candles, close_time, league):
             return round((bid + ask) / 2, 4), round(ask - bid, 4)
     return None, None
 
-if __name__ == "__main__":
-    # Test: pre-game price for 3 games in each league.
-    from kalshi import get_settled_games, get_price_history
+def calibration_table(games, buckets=10):
+    """Group games by pre-game price and compare with what actually happened.
 
-    for league in ["nfl", "nba", "nhl"]:
-        games = make_games_table(league, get_settled_games(league))
-        print(f"\n{league.upper()}")
-        for game in games.head(3).to_dict("records"):
-            candles = get_price_history(league, game)
-            price, spread = pregame_price(candles, game["close_time"], league)
-            cutoff = (game["close_time"] - pd.Timedelta(hours=HOURS_BEFORE_CLOSE[league])
-                      ).tz_convert("America/New_York").strftime("%b %d %I:%M %p ET")
-            print(f"   {game['away']} at {game['home']}: price before {cutoff} = {price}, "
-                  f"spread = {spread}, home won = {game['home_won']}")
+    predicted = average pre-game price in the bucket (what the market expected)
+    actual    = how often the home team actually won
+    If the market is accurate, predicted and actual are close.
+    """
+    edges = [i / buckets for i in range(buckets + 1)]  # 0.0, 0.1, ... 1.0
+    df = games.copy()
+    df["bucket"] = pd.cut(df["pregame_price"], bins=edges, include_lowest=True)
+    table = (df.groupby("bucket", observed=True)
+               .agg(games=("home_won", "size"),
+                    predicted=("pregame_price", "mean"),
+                    actual=("home_won", "mean"))
+               .reset_index())
+    table["bucket"] = table["bucket"].astype(str)
+    return table
+
+
+def brier_score(games):
+    """Average of (price - result) squared over all games. Lower is better.
+
+    Always guessing 50% scores 0.25, so below 0.25 beats a coin flip.
+    """
+    return ((games["pregame_price"] - games["home_won"]) ** 2).mean()
+
+if __name__ == "__main__":
+    # Test: calibration on the games saved by pipeline.py
+    games = pd.read_parquet("cache/processed/games.parquet")
+
+    print("ALL LEAGUES")
+    print(calibration_table(games).round(3).to_string(index=False))
+    print(f"\nBrier score (coin flip = 0.250):")
+    print(f"   all leagues: {brier_score(games):.3f}")
+    for league, league_games in games.groupby("league"):
+        print(f"   {league.upper()}: {brier_score(league_games):.3f}")

@@ -161,3 +161,18 @@ In all three leagues Kalshi priced home teams about 2-3 points higher than how o
 
 **Idea for later:**
 Add a short pause between downloads so Kalshi doesn't send 429 errors in the first place.
+
+## Checking if the market is accurate (code/transform.py, piece 4)
+
+**What I was trying to do:**
+Answer my main question: when Kalshi says a team has an X% chance, does it win about X% of the time?
+
+**How it works:**
+- calibration_table puts every game into a bucket by its pre-game price (0-10%, 10-20%, ... 90-100%) using pd.cut. Then groupby finds, for each bucket, the average price (what the market predicted) and how often the home team actually won.
+- brier_score averages (price - result) squared over all games. Lower is better. Always guessing 50% would score 0.25.
+
+**Results (1,106 games):**
+1. Mostly accurate. Games priced around 25% were won 26.5% of the time, around 64% were won 65%, around 75% were won 74%.
+2. Biggest misses were close games. In the 30-60% buckets (636 games), the home team won about 4-5 points less often than its price said. This matches what I saw in the pipeline summary: Kalshi seems to slightly overrate home teams in close games. With only part of one season, this is a hint, not proof.
+3. The 0-10% and 90-100% buckets only have 1 and 7 games, so they're too small to judge.
+4. Brier scores: NBA 0.209, NFL 0.209, NHL 0.228, all better than a coin flip (0.25). Hockey is hardest to predict, which makes sense because it's low-scoring and one lucky goal can decide a game.
