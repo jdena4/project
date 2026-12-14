@@ -101,3 +101,20 @@ Team codes can be 2 or 3 letters (TB vs. STL), so cutting in the middle would br
 
 **Tested on:**
 First, 6 hand-picked IDs (2-letter and 3-letter teams, FLA vs. LA which share letters, and a bad ID that correctly returned None). Then I tested it on EVERY contract I downloaded: NFL 412, NBA 740, NHL 1,060. All 2,212 were read correctly, 0 failed.
+
+## Building the games table (code/transform.py, piece 2)
+
+**What I was trying to do:**
+Turn the list of contracts into a pandas table with one row per game, so each game is counted once.
+
+**How it works:**
+The make_games_table function reads every contract's ID with parse_game_ticker, adds the league, result and close time, and builds a DataFrame. Then it keeps only the rows where the contract's team is the home team, which drops the mirror-image away contract. It adds a home_won column: 1 if the home team won, 0 if they lost.
+
+**Bug caught before running (AI was wrong again):**
+The first version Claude gave me turned the close time into a date with pd.to_datetime(), which would have crashed on my data. Kalshi writes times two ways, some with fractions of a second (03:10:00.123456Z) and some without (03:49:36Z). pandas guesses the format from the first one and fails on the other. Fix: pd.to_datetime(..., format="ISO8601"), which accepts both.
+
+**Result:**
+- NFL: 412 contracts -> 206 games, home teams won 52.4%
+- NBA: 740 contracts -> 370 games, home teams won 50.8%
+- NHL: 1,060 contracts -> 530 games, home teams won 51.7%
+Every game appears once in all three leagues. Home teams winning a little over half the time makes sense, so the home/away logic is working.

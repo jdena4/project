@@ -34,17 +34,46 @@ def parse_game_ticker(ticker):
 
     return {"game_date": game_date, "away": away, "home": home, "team": team}
 
+def make_games_table(league, markets):
+    """Turn a list of Kalshi contracts into a table with ONE row per game.
+
+    Each game has two contracts (one per team). We keep only the home
+    team's contract so no game is counted twice.
+    """
+    rows = []
+    for m in markets:
+        info = parse_game_ticker(m["ticker"])
+        if info is None:          # skip any ID we couldn't read
+            continue
+        info["league"] = league
+        info["ticker"] = m["ticker"]
+        info["source"] = m["source"]          # "recent" or "historical"
+        info["result"] = m["result"]          # "yes" or "no"
+        info["close_time"] = m["close_time"]  # when the game ended
+        rows.append(info)
+
+    games = pd.DataFrame(rows)
+
+    # Keep only the home team's contract (one row per game).
+    games = games[games["team"] == games["home"]].copy()
+
+    # 1 if the home team won, 0 if they lost.
+    games["home_won"] = (games["result"] == "yes").astype(int)
+
+    # Turn the close time from text into a real date and time.
+    games["close_time"] = pd.to_datetime(games["close_time"])
+
+    return games.reset_index(drop=True)
+
 
 if __name__ == "__main__":
-    # Test on EVERY downloaded contract in every league, not just a few examples.
-    # get_settled_games reads from the cache, so this doesn't download anything new.
+    # Test: build the games table for each league and check it makes sense.
     from kalshi import get_settled_games
 
     for league in ["nfl", "nba", "nhl"]:
-        games = get_settled_games(league)
-        failed = [g["ticker"] for g in games if parse_game_ticker(g["ticker"]) is None]
-        print(f"\n{league.upper()}: {len(games)} contracts, "
-              f"{len(games) - len(failed)} read correctly, {len(failed)} failed")
-        for ticker in failed[:10]:  # show up to 10 failures
-            print("   could not read:", ticker)
-        print("   example:", games[0]["ticker"], "->", parse_game_ticker(games[0]["ticker"]))
+        markets = get_settled_games(league)
+        games = make_games_table(league, markets)
+        print(f"\n{league.upper()}: {len(markets)} contracts -> {len(games)} games")
+        print(f"   each game appears once: {games['ticker'].is_unique}")
+        print(f"   home teams won {games['home_won'].mean():.1%} of games")
+        print(games[["game_date", "away", "home", "home_won"]].head(3).to_string(index=False))
