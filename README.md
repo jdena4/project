@@ -58,5 +58,5 @@ I used Claude (Anthropic) throughout this project:
 
 ## Videos
 
-- Video 1 (Overview & Demo): 
-- Video 2 (Reflection): PASTE LINK HERE
+- Video 1 (Overview & Demo): https://1drv.ms/v/c/ac349cafefde550c/IQCN_R0DnFxETpG9ug9HKllCAeWe2UfPHsvfOGMOUT0Ph9o?e=ktiFuD
+- Video 2 (Reflection): https://1drv.ms/v/c/ac349cafefde550c/IQDqoEReicGgRobdPyFg4IZAAabxN-4iS1cI5LhJ_ZTfOZ4?e=iN77FV
